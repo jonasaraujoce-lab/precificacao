@@ -1,5 +1,7 @@
 import streamlit as st
 
+from pricing import calculate_course_price, parse_markups
+
 st.set_page_config(page_title="Painel de Precificação 2026", page_icon="📘", layout="wide")
 
 # =================== STATE ===================
@@ -113,18 +115,65 @@ def page_simulador():
         c1, c2, c3 = st.columns(3)
         c1.selectbox("Categoria", ["LIVRE", "TÉCNICO"])
         c2.text_input("Título do Curso")
-        c3.number_input("Carga Horária (h)", min_value=1, max_value=10000, value=40, step=1)
+        carga_horaria = c3.number_input(
+            "Carga Horária (h)", min_value=1, max_value=10000, value=40, step=1
+        )
 
         c4, c5, c6 = st.columns(3)
-        c4.number_input("Alunos previstos", min_value=1, max_value=200, value=20, step=1)
-        c5.number_input("Material de Consumo (R$/turma)", min_value=0.0, value=0.0, step=10.0)
-        c6.number_input("Material Didático (R$/aluno)", min_value=0.0, value=0.0, step=5.0)
+        alunos_previstos = c4.number_input(
+            "Alunos previstos", min_value=1, max_value=200, value=20, step=1
+        )
+        custo_instrutor = c5.number_input(
+            "Custo do Instrutor (R$/h)", min_value=0.0, value=80.0, step=1.0
+        )
+        encargos = c6.number_input(
+            "Encargos (R$/h)", min_value=0.0, value=20.0, step=1.0
+        )
 
-        c7, c8 = st.columns(2)
-        c7.selectbox("Nível do Instrutor", ["NÍVEL I","NÍVEL II","NÍVEL III","CONSULTOR"])
-        c8.text_input("Segmento / Eixo / Tipologia (opcional)")
+        c7, c8, c9 = st.columns(3)
+        material_consumo = c7.number_input(
+            "Material de Consumo (R$/turma)", min_value=0.0, value=0.0, step=10.0
+        )
+        material_didatico = c8.number_input(
+            "Material Didático (R$/aluno)", min_value=0.0, value=0.0, step=5.0
+        )
+        multiplicador_regional = c9.number_input(
+            "Multiplicador Regional", min_value=0.1, max_value=10.0, value=1.0, step=0.01
+        )
 
-        st.form_submit_button("Salvar como rascunho")
+        c10, c11 = st.columns(2)
+        c10.selectbox(
+            "Nível do Instrutor",
+            ["NÍVEL I", "NÍVEL II", "NÍVEL III", "CONSULTOR"],
+        )
+        markups_raw = c11.text_input(
+            "Markups (%)", value="15, 5", help="Separe múltiplos markups por vírgula"
+        )
+
+        st.text_input("Segmento / Eixo / Tipologia (opcional)")
+
+        submitted = st.form_submit_button("Calcular preço")
+
+        if submitted:
+            try:
+                markups = parse_markups(markups_raw)
+                preco_aluno, preco_turma = calculate_course_price(
+                    alunos_previstos=alunos_previstos,
+                    carga_horaria=carga_horaria,
+                    custo_instrutor_por_hora=custo_instrutor,
+                    encargos_por_hora=encargos,
+                    material_didatico_por_aluno=material_didatico,
+                    material_consumo_por_turma=material_consumo,
+                    markups=markups,
+                    multiplicador_regional=multiplicador_regional,
+                )
+            except ValueError as error:
+                st.error(f"Não foi possível calcular: {error}")
+            else:
+                st.success("Preço calculado com sucesso!")
+                r1, r2 = st.columns(2)
+                r1.metric("Preço proposto por aluno (R$)", f"{preco_aluno:,.2f}")
+                r2.metric("Preço proposto por turma (R$)", f"{preco_turma:,.2f}")
 
 def page_cad_pesq():
     st.subheader("Cadastros • Pesquisas de Mercado")
